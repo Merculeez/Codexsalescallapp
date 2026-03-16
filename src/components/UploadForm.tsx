@@ -10,6 +10,8 @@ interface Props {
 type Mode = "upload" | "paste";
 
 export default function UploadForm({ onTranscript, onAnalyzing }: Props) {
+  const MAX_FILE_MB = 24;
+  const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
   const [mode, setMode] = useState<Mode>("upload");
   const [pastedText, setPastedText] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -20,6 +22,14 @@ export default function UploadForm({ onTranscript, onAnalyzing }: Props) {
 
   async function handleFile(file: File) {
     setError(null);
+
+    if (file.size > MAX_FILE_BYTES) {
+      setError(
+        `File is too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Please upload a file under ${MAX_FILE_MB}MB or use paste transcript mode.`
+      );
+      return;
+    }
+
     setFileName(file.name);
     setLoading(true);
     onAnalyzing(true);
@@ -28,8 +38,26 @@ export default function UploadForm({ onTranscript, onAnalyzing }: Props) {
       const form = new FormData();
       form.append("audio", file);
       const res = await fetch("/api/transcribe", { method: "POST", body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Transcription failed");
+      const contentType = res.headers.get("content-type") ?? "";
+      const isJson = contentType.includes("application/json");
+
+      const data = isJson
+        ? await res.json()
+        : { error: (await res.text()).slice(0, 240) || "Transcription failed" };
+
+      if (!res.ok) {
+        if (res.status === 413) {
+          throw new Error(
+            "Upload too large for server request limits. Try a smaller file or paste transcript mode."
+          );
+        }
+        throw new Error(data.error || "Transcription failed");
+      }
+
+      if (!data?.transcript || typeof data.transcript !== "string") {
+        throw new Error("Transcription failed: server returned an unexpected response format.");
+      }
+
       onTranscript(data.transcript, file);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Unknown error");
