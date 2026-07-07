@@ -1,36 +1,105 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CYA Sales Calls
 
-## Getting Started
+Mobile-first sales call evidence app for moving-company reps and managers. The app records or imports user-provided call audio/transcripts, transcribes them server-side, evaluates CYA risk with structured AI output, supports transcript chat, and exports dispute packets for customer complaints.
 
-First, run the development server:
+## What This Repo Contains
+
+- Existing Next.js web app and API routes at the repo root.
+- New Expo React Native app in `apps/mobile`.
+- Shared CYA scorecard schema and prompt support in `src/lib/cya.ts`.
+- AI endpoints:
+  - `POST /api/transcribe`
+  - `POST /api/evaluate`
+  - `POST /api/chat`
+  - `POST /api/export`
+
+## Safety Boundary
+
+This app does not try to silently record native phone calls. The mobile app supports:
+
+- in-app microphone recording for calls/conversations the user chooses to capture
+- imported audio files
+- pasted or imported transcripts
+
+For iPhone native call recordings, import the recording or transcript that iOS saves to Notes.
+
+## Environment
+
+Create `.env.local` for the Next.js API:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+OPENAI_API_KEY=your_key_here
+OPENAI_TRANSCRIBE_MODEL=gpt-4o-transcribe-diarize
+OPENAI_EVALUATION_MODEL=gpt-5.5
+OPENAI_CHAT_MODEL=gpt-5.5
+OPENAI_SUMMARY_MODEL=gpt-5.5
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+For mobile preview builds, set the API URL to the deployed Vercel URL for this branch:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+EXPO_PUBLIC_API_BASE_URL=https://your-vercel-preview-url
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Web/API Commands
 
-## Learn More
+```bash
+npm install
+npm run lint
+npm run typecheck
+npm run test:cya-fixtures
+npm run build
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Mobile Commands
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+cd apps/mobile
+npm install
+npm run typecheck
+npm run start
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+For EAS preview builds:
 
-## Deploy on Vercel
+```bash
+cd apps/mobile
+npx eas-cli login
+npx eas-cli build:configure
+npx eas-cli build --platform ios --profile preview
+npx eas-cli build --platform android --profile preview
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Submit to TestFlight/App Store Connect after privacy policy, reviewer notes, and API environment values are ready:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npx eas-cli submit --platform ios
+```
+
+## CYA Scorecard
+
+The structured evaluator must prove or flag:
+
+- hourly rate
+- exact dollar amount
+- rate conditions
+- minimum hours
+- trip, travel, fuel, or truck fees
+- crew size
+- estimate vs guarantee language
+- guaranteed price or fixed range
+- valuation, coverage, or insurance
+- customer coverage acknowledgment
+- deposit/payment
+- safe payment handling
+- cancellation or reschedule policy
+- move date and arrival window
+- inventory and large items
+- access conditions
+- packing and materials
+- extra stops
+- customer objections
+- next action
+
+Every covered item needs exact evidence, speaker, timestamp when available, confidence, risk, and follow-up guidance.
