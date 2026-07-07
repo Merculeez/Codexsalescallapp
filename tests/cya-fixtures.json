@@ -1,0 +1,153 @@
+[
+  {
+    "id": "perfect-call",
+    "description": "Perfect call with pricing, minimum, coverage, deposit, and estimate language covered.",
+    "transcript": "Rep: Your hourly rate is $219 per hour for a three-man crew. There is a three hour minimum plus the fuel surcharge we discussed. This is an estimate, not a guaranteed final price, because the final total depends on actual time and inventory. Coverage is basic valuation at 60 cents per pound unless you choose added coverage. Customer: Yes, I understand. Rep: I can take the deposit now and put your card on file for the booking.",
+    "expected": {
+      "overallStatus": "protected",
+      "scorecard": {
+        "hourly_rate": "covered",
+        "minimum_hours": "covered",
+        "valuation_coverage": "covered",
+        "deposit_payment": "covered",
+        "estimate_vs_guarantee": "covered"
+      }
+    }
+  },
+  {
+    "id": "rate-no-minimum",
+    "description": "Rate quoted but minimum missing.",
+    "transcript": "Rep: The rate for that move is $185 per hour for two movers. Customer: Okay, that sounds good. Rep: We can reserve the morning slot for you.",
+    "expected": {
+      "overallStatus": "needs_follow_up",
+      "scorecard": {
+        "hourly_rate": "covered",
+        "minimum_hours": "missing"
+      }
+    }
+  },
+  {
+    "id": "customer-asks-guarantee-rep-says-no",
+    "description": "Customer asks if the estimate is guaranteed and rep clearly says no.",
+    "transcript": "Customer: So is that guaranteed to be the final price? Rep: No, it is not guaranteed. It is an estimate based on what you told me, and the final price depends on actual time, access, and items moved.",
+    "expected": {
+      "overallStatus": "protected",
+      "scorecard": {
+        "estimate_vs_guarantee": "covered",
+        "guarantee_detected": "not_applicable"
+      }
+    }
+  },
+  {
+    "id": "rep-guarantees-under-price",
+    "description": "Rep incorrectly guarantees the move will be under a price.",
+    "transcript": "Rep: I guarantee it will be under $900 as long as the list is close. Customer: Great, I need that in writing. Rep: We should be fine.",
+    "expected": {
+      "overallStatus": "high_risk",
+      "scorecard": {
+        "guarantee_detected": "covered",
+        "estimate_vs_guarantee": "unclear"
+      }
+    }
+  },
+  {
+    "id": "coverage-no-acknowledgment",
+    "description": "Coverage explained but customer does not acknowledge it.",
+    "transcript": "Rep: Your shipment includes basic valuation coverage at 60 cents per pound per article, and there are options for added coverage. Customer: Can we talk about the time window again?",
+    "expected": {
+      "overallStatus": "needs_follow_up",
+      "scorecard": {
+        "valuation_coverage": "covered",
+        "coverage_acknowledgment": "missing"
+      }
+    }
+  },
+  {
+    "id": "deposit-without-card-details",
+    "description": "Deposit collected without storing full card numbers in expected output.",
+    "transcript": "Rep: I can collect the deposit now through our secure payment link. Customer: I paid it through the link. Rep: Great, I see the deposit is collected and your move is reserved.",
+    "expected": {
+      "overallStatus": "protected",
+      "scorecard": {
+        "deposit_payment": "covered",
+        "safe_payment_handling": "covered"
+      }
+    }
+  },
+  {
+    "id": "hidden-fees-explained",
+    "description": "Customer complains about hidden fees and rep explains travel/fuel.",
+    "transcript": "Customer: I do not want surprise hidden fees. Rep: Understood. The hourly rate is $250 per hour, and there is a travel fee plus fuel surcharge that I am telling you now. Those are separate from labor.",
+    "expected": {
+      "overallStatus": "protected",
+      "scorecard": {
+        "hourly_rate": "covered",
+        "trip_fuel_fees": "covered",
+        "customer_objections": "covered"
+      }
+    }
+  },
+  {
+    "id": "long-call-small-talk",
+    "description": "Long call with unrelated small talk should still find key evidence only when present.",
+    "transcript": "Customer: The weather has been wild. Rep: It has. Customer: My dog keeps barking at boxes. Rep: No problem. For the move itself, your hourly rate is $329 per hour and the minimum is four hours. Customer: Okay. Rep: We will send a confirmation text.",
+    "expected": {
+      "overallStatus": "needs_follow_up",
+      "scorecard": {
+        "hourly_rate": "covered",
+        "minimum_hours": "covered",
+        "valuation_coverage": "missing"
+      }
+    }
+  },
+  {
+    "id": "noisy-diarization",
+    "description": "Noisy transcript with speaker issues.",
+    "transcript": "Speaker 1: rate is two nineteen per hour um three hour minimum. Speaker 2: okay. Speaker 1: coverage basic uh sixty cents per pound unless full coverage selected. Unknown: sound of typing.",
+    "expected": {
+      "overallStatus": "protected",
+      "scorecard": {
+        "hourly_rate": "covered",
+        "minimum_hours": "covered",
+        "valuation_coverage": "covered"
+      }
+    }
+  },
+  {
+    "id": "follow-up-only",
+    "description": "Follow-up call only should not punish all full-sales-call topics.",
+    "transcript": "Rep: I am calling back to confirm you received the estimate and the email. Customer: Yes, I got it. Rep: Your next action is to sign the estimate if you want to reserve the date.",
+    "expected": {
+      "overallStatus": "needs_follow_up",
+      "scorecard": {
+        "next_action": "covered",
+        "hourly_rate": "not_applicable"
+      }
+    }
+  },
+  {
+    "id": "pasted-transcript-no-audio",
+    "description": "Pasted transcript with no audio should still evaluate evidence.",
+    "transcript": "Rep: This pasted transcript shows the minimum is three hours. The estimate is not guaranteed. Customer: I understand the estimate is based on time.",
+    "expected": {
+      "overallStatus": "needs_follow_up",
+      "scorecard": {
+        "minimum_hours": "covered",
+        "estimate_vs_guarantee": "covered"
+      }
+    }
+  },
+  {
+    "id": "complaint-call-promises",
+    "description": "Complaint call asking what was promised.",
+    "transcript": "Customer: You promised me the movers would arrive at 8 AM and finish by noon. Rep: I said the arrival window was between 8 and 10 AM, and I did not guarantee a finish time. I can review the original call and send the written summary.",
+    "expected": {
+      "overallStatus": "protected",
+      "scorecard": {
+        "move_window": "covered",
+        "guarantee_detected": "not_applicable",
+        "next_action": "covered"
+      }
+    }
+  }
+]

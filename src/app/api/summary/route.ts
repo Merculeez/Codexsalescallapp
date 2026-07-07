@@ -15,24 +15,16 @@ export async function POST(req: Request) {
 
     const openai = new OpenAI({ apiKey });
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        {
-          role: "system",
-          content:
-            "You are a professional sales call analyst for a moving company. Write a 2-3 sentence summary of this sales call. Cover: what the customer needed, what was quoted or discussed (pricing, services, coverage), and the outcome or next steps. Be concise, factual, and professional. No bullet points.",
-        },
-        {
-          role: "user",
-          content: `Summarize this sales call:\n\n${transcript.slice(0, 4000)}`,
-        },
-      ],
-      max_tokens: 160,
-      temperature: 0.3,
+    const response = await openai.responses.create({
+      model: process.env.OPENAI_SUMMARY_MODEL ?? "gpt-5.5",
+      instructions:
+        "You are a professional sales call analyst for a moving company. Write a 2-3 sentence factual summary. Cover customer need, pricing/services/coverage discussed, and outcome or next steps. No bullet points.",
+      input: `Summarize this sales call:\n\n${transcript.slice(0, 8000)}`,
+      store: false,
+      max_output_tokens: 220,
     });
 
-    const summary = completion.choices[0]?.message?.content ?? "Summary unavailable.";
+    const summary = response.output_text || "Summary unavailable.";
     return NextResponse.json({ summary });
   } catch (err) {
     console.error("Summary error:", err);
