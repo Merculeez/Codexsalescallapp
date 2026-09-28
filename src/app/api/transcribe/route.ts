@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import OpenAI, { toFile } from "openai";
-import { del, get, list } from "@vercel/blob";
+import { del, get } from "@vercel/blob";
+import { sweepAbandonedUploads } from "@/lib/blobSweep";
 import {
   MAX_AUDIO_BYTES,
   NOT_AUDIO_MESSAGE,
@@ -9,6 +10,11 @@ import {
   fileExtension,
   isAudioType,
 } from "@/lib/audioUpload";
+
+// Whisper takes about 12 seconds per minute of audio, so a long call needs the
+// full 300 seconds the plan allows (fluid compute is on for this project).
+// Calls over roughly 25 minutes can still run out of time.
+export const maxDuration = 300;
 
 // Two ways in:
 // 1. JSON { blobUrl } - the browser already uploaded the audio to Vercel Blob.
@@ -129,18 +135,5 @@ async function transcribeFromBlob(req: NextRequest, apiKey: string) {
       console.error("Blob delete failed:", err);
     }
     await sweepAbandonedUploads();
-  }
-}
-
-// If someone uploads and then closes the tab before transcribing, the audio
-// would sit in storage. Each transcribe call clears anything over an hour old.
-async function sweepAbandonedUploads() {
-  try {
-    const cutoff = Date.now() - 60 * 60 * 1000;
-    const { blobs } = await list({ prefix: UPLOAD_PREFIX, limit: 100 });
-    const stale = blobs.filter((b) => new Date(b.uploadedAt).getTime() < cutoff).map((b) => b.url);
-    if (stale.length) await del(stale);
-  } catch (err) {
-    console.error("Blob sweep failed:", err);
   }
 }

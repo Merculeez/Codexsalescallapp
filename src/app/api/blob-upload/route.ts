@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { ALLOWED_AUDIO_TYPES, MAX_AUDIO_BYTES, UPLOAD_PREFIX } from "@/lib/audioUpload";
+import { sweepAbandonedUploads } from "@/lib/blobSweep";
 
 // Issues a short-lived token so the browser can upload call audio straight to
 // Vercel Blob. The audio never passes through this function, which is what gets
@@ -11,6 +12,12 @@ export async function POST(req: NextRequest) {
     body = (await req.json()) as HandleUploadBody;
   } catch {
     return NextResponse.json({ error: "Bad upload request." }, { status: 400 });
+  }
+
+  // Every new upload first clears call audio left over from earlier runs.
+  // Best effort: a failed sweep never blocks the upload.
+  if (body?.type === "blob.generate-client-token") {
+    await sweepAbandonedUploads();
   }
 
   try {
