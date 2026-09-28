@@ -1,6 +1,42 @@
 "use client";
 
 import { useState, useRef, DragEvent, ChangeEvent } from "react";
+import { upload } from "@vercel/blob/client";
+import {
+  MAX_AUDIO_BYTES,
+  NOT_AUDIO_MESSAGE,
+  TOO_LARGE_MESSAGE,
+  audioContentType,
+  formatMB,
+  uploadPathname,
+} from "@/lib/audioUpload";
+
+// Reads a response as JSON without ever throwing "Unexpected token". Vercel
+// sends plain text for some errors (413 "Request Entity Too Large", 504 timeouts).
+async function readJsonSafely(res: Response): Promise<Record<string, unknown> | null> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function plainError(status: number, data: Record<string, unknown> | null): string {
+  if (data && typeof data.error === "string" && data.error) return data.error;
+  if (status === 413) return TOO_LARGE_MESSAGE;
+  if (status === 504) return "Transcription took too long and timed out. Try a shorter recording.";
+  return `Transcription failed (server error ${status}). Please try again.`;
+}
+
+// Turns an upload error from Vercel Blob into something readable.
+function uploadError(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (/content.?type/i.test(msg)) return NOT_AUDIO_MESSAGE;
+  if (/too large|maximum|size/i.test(msg)) return TOO_LARGE_MESSAGE;
+  if (/failed to fetch|network/i.test(msg)) return "Upload failed. Check your connection and try again.";
+  return "Upload failed. Please try again.";
+}
 
 interface Props {
   onTranscript: (transcript: string, file?: File) => void;
@@ -16,25 +52,61 @@ export default function UploadForm({ onTranscript, onAnalyzing }: Props) {
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function handleFile(file: File) {
     setError(null);
     setFileName(file.name);
+
+    const contentType = audioContentType(file.name, file.type);
+    if (!contentType) {
+      setFileName(null);
+      return setError(NOT_AUDIO_MESSAGE);
+    }
+    if (file.size > MAX_AUDIO_BYTES) {
+      setFileName(null);
+      return setError(`${TOO_LARGE_MESSAGE} This file is ${formatMB(file.size)}.`);
+    }
+
     setLoading(true);
     onAnalyzing(true);
 
     try {
-      const form = new FormData();
-      form.append("audio", file);
-      const res = await fetch("/api/transcribe", { method: "POST", body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Transcription failed");
+      // Step 1: send the audio straight from the browser to Vercel Blob.
+      // It never goes through our server, so the 4.5 MB request limit does not apply.
+      setStatus("Uploading... 0%");
+      let blobUrl: string;
+      try {
+        const blob = await upload(uploadPathname(file.name), file, {
+          access: "private",
+          handleUploadUrl: "/api/blob-upload",
+          contentType,
+          onUploadProgress: ({ percentage }) =>
+            setStatus(`Uploading... ${Math.round(percentage)}%`),
+        });
+        blobUrl = blob.url;
+      } catch (e) {
+        throw new Error(uploadError(e));
+      }
+
+      // Step 2: the server fetches it from storage, transcribes it, then deletes it.
+      setStatus("Transcribing with Whisper AI...");
+      const res = await fetch("/api/transcribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ blobUrl }),
+      });
+      const data = await readJsonSafely(res);
+      if (!res.ok || !data || typeof data.transcript !== "string") {
+        throw new Error(plainError(res.status, data));
+      }
       onTranscript(data.transcript, file);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
+      setStatus(null);
       onAnalyzing(false);
     }
   }
@@ -111,13 +183,13 @@ export default function UploadForm({ onTranscript, onAnalyzing }: Props) {
           </div>
 
           {loading ? (
-            <p className="text-white/60 text-sm">Transcribing with Whisper AI...</p>
+            <p className="text-white/60 text-sm">{status ?? "Working..."}</p>
           ) : fileName ? (
-            <p className="text-emerald-400 text-sm font-medium">{fileName} — ready</p>
+            <p className="text-emerald-400 text-sm font-medium">{fileName} is ready</p>
           ) : (
             <>
               <p className="text-white/60 text-sm">Drop audio file here or click to browse</p>
-              <p className="text-white/30 text-xs">MP3, WAV, M4A, MP4, WebM supported</p>
+              <p className="text-white/30 text-xs">MP3, WAV, M4A, MP4, WebM supported, up to 25 MB</p>
             </>
           )}
         </div>
